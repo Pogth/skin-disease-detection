@@ -1,0 +1,166 @@
+/* Design tokens: flat, quiet dark theme. Colours for widgets also live in .streamlit/config.toml. */
+:root {
+    --bg-app: #313338;
+    --bg-sidebar: #2B2D31;
+    --bg-surface: #2B2D31;
+    --bg-input: #1E1F22;
+    --bg-hover: #35373C;
+    --border: #3F4147;
+    --text-primary: #F2F3F5;
+    --text-body: #DBDEE1;
+    --text-muted: #949BA4;
+    --accent: #5865F2;
+    --accent-hover: #4752C4;
+    --danger: #F23F42;
+    --success: #23A55A;
+    --warning: #F0B232;
+    /* Lighter text tints of danger/success: the base colours fail WCAG AA as small text on dark. */
+    --danger-text: #FA777C;
+    --success-text: #3DCB7A;
+}
+
+/* ---------- Base ---------- */
+html, body, .stApp, .stApp p, .stApp label, .stApp input, .stApp button {
+    font-family: "Inter", system-ui, sans-serif;
+}
+.stApp { background: var(--bg-app); color: var(--text-body); font-size: 14px; }
+[data-testid="stMainBlockContainer"], .block-container {
+    max-width: 1100px;
+    padding: 32px 24px 48px;
+}
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap: 24px; }
+[data-testid="stHorizontalBlock"] { gap: 24px; }
+
+/* ---------- Streamlit chrome ---------- */
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer { display: none; }
+
+/* ---------- Header ---------- */
+.page-title { font-size: 24px; font-weight: 600; color: var(--text-primary); margin: 0 0 4px; line-height: 1.3; }
+.stApp .page-subtitle { font-size: 14px; color: var(--text-muted); margin: 0; }
+.notice {
+    display: flex; gap: 8px; align-items: flex-start;
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 8px 12px; font-size: 12px; color: var(--text-muted); line-height: 1.5;
+}
+.notice svg { flex: none; margin-top: 2px; color: var(--warning); }
+.notice.danger svg { color: var(--danger-text); }
+
+/* ---------- Cards ---------- */
+[class*="st-key-card"] {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    gap: 16px;
+}
+.card-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0; }
+.stApp .card-caption { font-size: 12px; color: var(--text-muted); margin: 4px 0 0; }
+.stApp .body-text { font-size: 14px; color: var(--text-body); line-height: 1.6; margin: 0; }
+.stApp .muted { font-size: 12px; color: var(--text-muted); }
+
+/* ---------- Upload ---------- */
+[data-testid="stFileUploaderDropzone"] {
+    background: var(--bg-input);
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    padding: 24px 16px;
+}
+[data-testid="stFileUploaderDropzone"]:hover { background: #232428; }
+[data-testid="stFileUploaderDropzoneInstructions"] * { color: var(--text-muted); font-size: 12px; }
+.st-key-uploader [data-testid="stFileUploaderFile"],
+.st-key-uploader [data-testid="stFileUploaderFileList"],
+.st-key-uploader [data-testid="stFileUploaderPagination"] { display: none; }
+.st-key-preview img {
+    max-height: 320px; object-fit: contain;
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px;
+}
+.file-name { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Inputs ---------- */
+[data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stNumberInputContainer"] {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: none;
+}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within,
+[data-testid="stNumberInputContainer"]:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+[data-testid="stNumberInputContainer"] [data-baseweb="input"] { border: 0; box-shadow: none; }
+[data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"] { background: var(--bg-input); }
+[data-testid="stNumberInputStepDown"]:hover, [data-testid="stNumberInputStepUp"]:hover { background: var(--bg-hover); }
+
+/* ---------- Buttons ---------- */
+.stButton button, .stDownloadButton button {
+    min-height: 40px; border-radius: 4px; font-weight: 500; font-size: 14px; box-shadow: none;
+}
+.stButton button[kind="primary"], .stDownloadButton button[kind="primary"] {
+    background: var(--accent); border: 1px solid var(--accent); color: #FFFFFF;
+}
+.stButton button[kind="primary"]:hover, .stDownloadButton button[kind="primary"]:hover {
+    background: var(--accent-hover); border-color: var(--accent-hover); color: #FFFFFF;
+}
+.stButton button[kind="primary"]:disabled {
+    background: var(--bg-input); border-color: var(--border); color: var(--text-muted);
+}
+.stButton button[kind="secondary"] {
+    background: transparent; border: 1px solid var(--border); color: var(--text-body);
+}
+.stButton button[kind="secondary"]:hover { background: var(--bg-hover); color: var(--text-primary); }
+.stButton button[kind="tertiary"] { min-height: 0; color: var(--text-muted); }
+.stButton button[kind="tertiary"]:hover { color: var(--text-primary); }
+.stApp button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebar"] { background: var(--bg-sidebar); border-right: 1px solid var(--border); }
+[data-testid="stSidebarContent"] [data-testid="stVerticalBlock"] { gap: 16px; }
+.side-section { padding-top: 16px; border-top: 1px solid var(--border); }
+.side-section.first { border-top: 0; padding-top: 0; }
+.side-title { font-size: 12px; font-weight: 600; color: var(--text-muted); margin: 0 0 8px; }
+.stApp .side-text { font-size: 14px; color: var(--text-body); line-height: 1.5; margin: 0; }
+.cls-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; color: var(--text-body); }
+.cls-row .name { flex: 1; }
+.pill {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11px; font-weight: 600;
+    color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 6px; min-width: 48px; text-align: center;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.dot.danger { background: var(--danger); }
+.dot.success { background: var(--success); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
+.kv .k { color: var(--text-muted); }
+.kv .v { color: var(--text-body); text-align: right; }
+.hist-row { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.hist-row:first-of-type { border-top: 0; }
+.hist-row .top { display: flex; align-items: center; gap: 8px; color: var(--text-primary); font-weight: 500; }
+.hist-row .meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+/* ---------- Results ---------- */
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.result-name { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.result-conf { font-size: 14px; color: var(--text-muted); margin-top: 2px; }
+.tag { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; }
+.tag.danger { background: rgba(242, 63, 66, 0.15); color: var(--danger-text); }
+.tag.success { background: rgba(35, 165, 90, 0.15); color: var(--success-text); }
+.bars { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 56px; align-items: center; gap: 12px; font-size: 14px; color: var(--text-muted); }
+.bar-row.top { color: var(--text-primary); font-weight: 600; }
+.bar-track { height: 6px; background: var(--bg-input); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); opacity: 0.55; border-radius: 3px; }
+.bar-row.top .bar-fill { opacity: 1; }
+.bar-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.img-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"], .block-container { padding: 24px 12px 32px; }
+    [class*="st-key-card"] { padding: 16px; }
+    .bar-row { grid-template-columns: 110px 1fr 48px; gap: 8px; }
+}

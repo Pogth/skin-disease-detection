@@ -5,7 +5,6 @@ from PIL import Image
 import numpy as np
 import pandas as pd
 import torch.nn.functional as F
-import plotly.graph_objects as go
 import cv2
 import io
 import os
@@ -23,10 +22,10 @@ from model import FusionModel
 # 1. Configuration & Constants
 # --------------------------------
 st.set_page_config(
-    page_title="Skin Disease Detection System",
+    page_title="Skin Lesion Classifier",
     page_icon="🩺",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 CLASSES = ['akiec', 'bcc', 'bkl', 'df', 'mel', 'nv', 'vasc']
@@ -65,130 +64,10 @@ if 'history' not in st.session_state:
     st.session_state['history'] = []
 
 # --------------------------------
-# 2. Custom CSS Styling
+# 2. Styling (theme colours are in .streamlit/config.toml)
 # --------------------------------
-st.markdown("""
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono&display=swap');
-
-    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-
-    .stApp {
-        background: linear-gradient(135deg, #0f1117 0%, #1a1f2e 50%, #0f1117 100%);
-        color: #e8eaf0;
-    }
-
-    .header-banner {
-        background: linear-gradient(90deg, #1e3a5f 0%, #0d2137 100%);
-        border-left: 5px solid #4fc3f7;
-        border-radius: 12px;
-        padding: 24px 32px;
-        margin-bottom: 28px;
-    }
-    .header-banner h1 { font-size: 2.2rem; font-weight: 700; color: #ffffff; margin: 0 0 6px 0; }
-    .header-banner p  { font-size: 1rem; color: #90caf9; margin: 0; }
-
-    .disclaimer {
-        background: rgba(255, 193, 7, 0.08);
-        border: 1px solid rgba(255, 193, 7, 0.3);
-        border-radius: 8px; padding: 10px 16px;
-        font-size: 0.82rem; color: #ffe082; margin-bottom: 24px;
-    }
-
-    .section-title {
-        font-size: 1.05rem; font-weight: 600; color: #90caf9;
-        text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px;
-    }
-
-    .risk-high {
-        display: inline-block;
-        background: linear-gradient(90deg, #b71c1c, #e53935);
-        color: white; font-weight: 700; font-size: 1rem;
-        padding: 10px 22px; border-radius: 50px;
-        letter-spacing: 0.05em; margin-bottom: 12px;
-    }
-    .risk-low {
-        display: inline-block;
-        background: linear-gradient(90deg, #1b5e20, #43a047);
-        color: white; font-weight: 700; font-size: 1rem;
-        padding: 10px 22px; border-radius: 50px;
-        letter-spacing: 0.05em; margin-bottom: 12px;
-    }
-
-    .prediction-box {
-        background: rgba(79, 195, 247, 0.07);
-        border: 1px solid rgba(79, 195, 247, 0.25);
-        border-radius: 14px; padding: 20px 24px; margin-bottom: 16px;
-    }
-    .prediction-label    { font-size: 1.5rem; font-weight: 700; color: #ffffff; margin-bottom: 4px; }
-    .prediction-code     { font-family: 'DM Mono', monospace; font-size: 0.85rem; color: #4fc3f7; }
-    .prediction-confidence { font-size: 1.1rem; font-weight: 600; color: #a5d6a7; margin-top: 8px; }
-
-    .info-card {
-        background: rgba(255,255,255,0.03);
-        border-left: 3px solid #4fc3f7; border-radius: 8px;
-        padding: 14px 18px; font-size: 0.9rem; color: #cfd8dc;
-        margin-bottom: 16px; line-height: 1.6;
-    }
-
-    .top3-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 10px; padding: 14px 18px; margin-bottom: 10px;
-        display: flex; justify-content: space-between; align-items: center;
-    }
-    .top3-rank { font-size: 1.3rem; font-weight: 700; color: #4fc3f7; margin-right: 14px; min-width: 28px; }
-    .top3-name { font-size: 0.95rem; font-weight: 500; color: #e0e0e0; flex: 1; }
-    .top3-pct  { font-size: 0.95rem; font-weight: 600; color: #80cbc4; font-family: 'DM Mono', monospace; }
-
-    .warning-box {
-        background: rgba(255, 152, 0, 0.08);
-        border: 1px solid rgba(255, 152, 0, 0.35);
-        border-radius: 10px; padding: 14px 18px;
-        color: #ffcc80; font-size: 0.9rem; margin-top: 12px;
-    }
-    .doctor-box {
-        background: rgba(229, 57, 53, 0.08);
-        border: 1px solid rgba(229, 57, 53, 0.35);
-        border-radius: 10px; padding: 14px 18px;
-        color: #ef9a9a; font-size: 0.9rem;
-        margin-top: 12px; line-height: 1.6;
-    }
-    .gradcam-legend {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 10px; padding: 14px 18px;
-        font-size: 0.85rem; color: #90a4ae;
-        margin-top: 10px; line-height: 1.8;
-    }
-    .pdf-box {
-        background: rgba(129, 199, 132, 0.07);
-        border: 1px solid rgba(129, 199, 132, 0.25);
-        border-radius: 12px; padding: 20px 24px; margin-top: 8px;
-    }
-
-    [data-testid="stSidebar"] {
-        background: #0d1117;
-        border-right: 1px solid rgba(255,255,255,0.06);
-    }
-    [data-testid="stSidebar"] * { color: #cfd8dc !important; }
-
-    .stButton > button {
-        background: linear-gradient(90deg, #1565c0, #0288d1);
-        color: white !important; border: none;
-        border-radius: 10px; font-weight: 600;
-        font-size: 1rem; padding: 12px 0; width: 100%;
-        transition: all 0.2s ease; letter-spacing: 0.03em;
-    }
-    .stButton > button:hover {
-        background: linear-gradient(90deg, #1976d2, #039be5);
-        transform: translateY(-1px);
-        box-shadow: 0 4px 20px rgba(2, 136, 209, 0.4);
-    }
-
-    hr { border-color: rgba(255,255,255,0.08) !important; }
-</style>
-""", unsafe_allow_html=True)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "styles.css"), encoding="utf-8") as _f:
+    st.markdown(f"<style>{_f.read()}</style>", unsafe_allow_html=True)
 
 # --------------------------------
 # 3. Helper Functions
@@ -204,10 +83,10 @@ def load_model():
         state_dict = torch.load(model_path, map_location=device, weights_only=True)
         model.load_state_dict(state_dict)
     except FileNotFoundError:
-        st.error("❌ Model file 'best_fusion_model_finetuned.pth' not found.")
+        st.error("Model file 'best_fusion_model_finetuned.pth' not found.")
         return None, device
     except Exception as e:
-        st.error(f"❌ Error loading model: {e}")
+        st.error(f"Error loading model: {e}")
         return None, device
     model.to(device)
     model.eval()
@@ -254,28 +133,6 @@ def preprocess_image(image):
 
 def get_risk_level(class_code):
     return class_code in HIGH_RISK_CLASSES
-
-
-def make_plotly_chart(probabilities):
-    labels = [CLASS_NAMES[c] for c in CLASSES]
-    values = [round(float(p) * 100, 2) for p in probabilities]
-    colors_list = ['#ef5350' if get_risk_level(CLASSES[i]) else '#26c6da' for i in range(len(CLASSES))]
-    fig = go.Figure(go.Bar(
-        x=values, y=labels, orientation='h',
-        marker=dict(color=colors_list, line=dict(color='rgba(255,255,255,0.05)', width=1)),
-        text=[f"{v:.1f}%" for v in values],
-        textposition='outside',
-        textfont=dict(color='#e0e0e0', size=12)
-    ))
-    fig.update_layout(
-        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        font=dict(family='DM Sans', color='#e0e0e0'),
-        xaxis=dict(title='Probability (%)', range=[0, max(values) * 1.25],
-                   gridcolor='rgba(255,255,255,0.06)', color='#90a4ae'),
-        yaxis=dict(autorange='reversed', gridcolor='rgba(255,255,255,0.06)', color='#90a4ae'),
-        margin=dict(l=10, r=60, t=20, b=40), height=320, showlegend=False
-    )
-    return fig
 
 
 def generate_gradcam(model, img_tensor, meta_tensor, target_class_idx, device):
@@ -632,96 +489,68 @@ def generate_pdf_report(
 # --------------------------------
 # 4. Sidebar
 # --------------------------------
+WARN_ICON = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 '
+             '1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/>'
+             '<line x1="12" y1="17" x2="12.01" y2="17"/></svg>')
+
+
+def notice(html, kind=""):
+    st.markdown(f'<div class="notice {kind}">{WARN_ICON}<span>{html}</span></div>', unsafe_allow_html=True)
+
+
+def risk_tag(high):
+    return '<span class="tag danger">High risk</span>' if high else '<span class="tag success">Low risk</span>'
+
+
 with st.sidebar:
-    st.markdown("## 🩺 About This Tool")
-    st.markdown("""
-    This system uses a **Fusion Deep Learning Model** that combines:
-    - 🖼️ **ResNet50** for image analysis
-    - 📋 **Patient metadata** (age, sex, location)
-
-    ---
-    **7 Conditions Detected:**
-    """)
-    for code in CLASSES:
-        risk = "🔴" if get_risk_level(code) else "🟢"
-        st.markdown(f"{risk} **{code.upper()}** — {CLASS_NAMES[code]}")
-
-    st.markdown("---")
-    st.markdown("🔴 = High Risk &nbsp;&nbsp; 🟢 = Low Risk", unsafe_allow_html=True)
-    st.markdown("---")
-    st.markdown("**Model:** ResNet50 + Metadata Fusion")
-    st.markdown("**Dataset:** HAM10000")
-    st.markdown("**Accuracy:** 89%")
-    st.markdown("---")
-    st.markdown("**🔥 Grad-CAM** highlights the region the AI focused on.")
-    st.markdown("**📄 PDF Report** available after each analysis.")
+    class_rows = "".join(
+        f'<div class="cls-row"><span class="pill">{code.upper()}</span><span class="name">{CLASS_NAMES[code]}</span>'
+        f'<span class="dot {"danger" if get_risk_level(code) else "success"}" aria-label="{"High" if get_risk_level(code) else "Low"} risk"></span></div>'
+        for code in CLASSES
+    )
+    st.markdown(f"""
+<div class="side-section first">
+<div class="side-title">About</div>
+<p class="side-text">A fusion model that combines a ResNet50 image network with patient metadata (age, sex, lesion location). Each analysis includes a Grad-CAM heatmap and a PDF report.</p>
+</div>
+<div class="side-section">
+<div class="side-title">Classes</div>
+{class_rows}
+<div class="legend"><span><i class="dot danger"></i>High risk</span><span><i class="dot success"></i>Low risk</span></div>
+</div>
+<div class="side-section">
+<div class="side-title">Model</div>
+<div class="kv"><span class="k">Model</span><span class="v">ResNet50 + metadata fusion</span></div>
+<div class="kv"><span class="k">Dataset</span><span class="v">HAM10000</span></div>
+<div class="kv"><span class="k">Accuracy</span><span class="v">89%</span></div>
+</div>
+""", unsafe_allow_html=True)
 
     # ---- SESSION HISTORY ----
-    st.markdown("---")
-    st.markdown("## 📜 Session History")
-
-    if len(st.session_state['history']) == 0:
-        # No predictions made yet
-        st.markdown("""
-        <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07);
-                    border-radius:8px; padding:12px; font-size:0.82rem; color:#546e7a;
-                    text-align:center;">
-            No analyses yet.<br>Upload an image and click Analyze to get started.
-        </div>
-        """, unsafe_allow_html=True)
+    history = st.session_state['history']
+    if history:
+        rows = "".join(
+            f'<div class="hist-row"><div class="top"><span class="dot {"danger" if e["is_high_risk"] else "success"}"></span>'
+            f'{e["condition"]}</div><div class="meta">{e["confidence"]:.1f}% · {e["localization"].capitalize()} · '
+            f'Age {e["age"]} · {e["sex"].capitalize()} · {e["time"]}</div></div>'
+            for e in reversed(history)
+        )
     else:
-        # Show each history entry — most recent first
-        for i, entry in enumerate(reversed(st.session_state['history'])):
-            risk_icon  = "🔴" if entry['is_high_risk'] else "🟢"
-            risk_label = "High Risk" if entry['is_high_risk'] else "Low Risk"
-            # Alternate slightly different background for readability
-            bg_color = "rgba(79,195,247,0.05)" if i % 2 == 0 else "rgba(255,255,255,0.02)"
-            st.markdown(f"""
-            <div style="background:{bg_color};
-                        border:1px solid rgba(255,255,255,0.07);
-                        border-radius:10px; padding:12px 14px; margin-bottom:8px;">
-                <div style="font-size:0.75rem; color:#546e7a; margin-bottom:4px;">
-                    #{len(st.session_state['history']) - i} &nbsp;·&nbsp; {entry['time']}
-                </div>
-                <div style="font-size:0.92rem; font-weight:600; color:#e0e0e0; margin-bottom:2px;">
-                    {risk_icon} {entry['condition']}
-                </div>
-                <div style="font-size:0.8rem; color:#80cbc4;">
-                    Confidence: {entry['confidence']:.1f}%
-                </div>
-                <div style="font-size:0.78rem; color:#90a4ae; margin-top:2px;">
-                    📍 {entry['localization'].capitalize()} &nbsp;·&nbsp;
-                    👤 Age {entry['age']} &nbsp;·&nbsp;
-                    {entry['sex'].capitalize()}
-                </div>
-                <div style="font-size:0.75rem; margin-top:4px; color:{'#ef9a9a' if entry['is_high_risk'] else '#a5d6a7'};">
-                    {risk_label}
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        # Clear history button
-        st.markdown("<br>", unsafe_allow_html=True)
-        if st.button("🗑️ Clear History", use_container_width=True):
-            st.session_state['history'] = []
-            st.rerun()
+        rows = '<p class="muted" style="margin:0">No analyses yet.</p>'
+    st.markdown(f'<div class="side-section"><div class="side-title">History</div>{rows}</div>', unsafe_allow_html=True)
+    if history and st.button("Clear history", width="stretch"):
+        st.session_state['history'] = []
+        st.rerun()
 
 # --------------------------------
 # 5. Main Header
 # --------------------------------
 st.markdown("""
-<div class="header-banner">
-    <h1>🩺 AI Skin Lesion Classifier</h1>
-    <p>Deep learning-powered detection across 7 dermatological conditions using image + patient data fusion</p>
-</div>
+<div role="heading" aria-level="1" class="page-title">Skin Lesion Classifier</div>
+<p class="page-subtitle">Classifies dermoscopic images into 7 conditions using the image plus patient details.</p>
 """, unsafe_allow_html=True)
-
-st.markdown("""
-<div class="disclaimer">
-    ⚠️ <strong>Medical Disclaimer:</strong> This tool is for educational and research purposes only.
-    It is <strong>not</strong> a substitute for professional medical advice. Always consult a qualified dermatologist.
-</div>
-""", unsafe_allow_html=True)
+notice("For education and research only. Not a substitute for professional medical advice; always consult a qualified dermatologist.")
 
 # --------------------------------
 # 6. Load Model
@@ -731,48 +560,58 @@ model, device = load_model()
 # --------------------------------
 # 7. Input Layout
 # --------------------------------
-col1, col2 = st.columns([1, 1], gap="large")
+if 'upload_n' not in st.session_state:
+    st.session_state['upload_n'] = 0
+
+
+def remove_upload():
+    # A new widget key gives an empty uploader.
+    st.session_state['upload_n'] += 1
+
+
+col1, col2 = st.columns([1, 1])
 
 with col1:
-    st.markdown('<div class="section-title">📷 Step 1 — Upload Image</div>', unsafe_allow_html=True)
-    uploaded_file = st.file_uploader(
-        "Choose a dermoscopic skin lesion image",
-        type=["jpg", "jpeg", "png"],
-        label_visibility="collapsed"
-    )
-    if uploaded_file is not None:
-        image = Image.open(uploaded_file).convert("RGB")
-        st.image(image, caption="Uploaded Image", use_container_width=True)
-    else:
-        st.markdown("""
-        <div style="border: 2px dashed rgba(255,255,255,0.12); border-radius:12px;
-                    padding: 40px; text-align:center; color:#546e7a; font-size:0.9rem;">
-            📂 Drag and drop or click above to upload an image
-        </div>
-        """, unsafe_allow_html=True)
+    with st.container(key="card_image"):
+        st.markdown('<div class="card-title">Image</div>', unsafe_allow_html=True)
+        with st.container(key="uploader"):
+            uploaded_file = st.file_uploader(
+                "Dermoscopic image of the lesion",
+                type=["jpg", "jpeg", "png"],
+                label_visibility="collapsed",
+                key=f"upload_{st.session_state['upload_n']}",
+            )
+        if uploaded_file is not None:
+            # Hide the dropzone while a file is loaded; the widget stays rendered so the file is kept.
+            st.markdown('<style>.st-key-uploader{display:none}</style>', unsafe_allow_html=True)
+            image = Image.open(uploaded_file).convert("RGB")
+            with st.container(key="preview"):
+                st.image(image, width="stretch")
+            name_col, btn_col = st.columns([4, 1], vertical_alignment="center")
+            name_col.markdown(f'<div class="file-name" title="{uploaded_file.name}">{uploaded_file.name}</div>', unsafe_allow_html=True)
+            btn_col.button("Remove", type="tertiary", on_click=remove_upload)
 
 with col2:
-    st.markdown('<div class="section-title">📋 Step 2 — Patient Metadata</div>', unsafe_allow_html=True)
-    st.markdown('<div class="info-card">💡 Providing accurate patient details improves prediction accuracy significantly.</div>', unsafe_allow_html=True)
-
-    age          = st.number_input("Patient Age", min_value=0, max_value=120, value=30)
-    sex          = st.selectbox("Sex", ["male", "female", "unknown"])
-    localization = st.selectbox(
-        "Location of Lesion",
-        ["back", "lower extremity", "trunk", "upper extremity", "abdomen",
-         "face", "chest", "foot", "neck", "scalp", "hand", "ear", "genital", "acral"]
-    )
-    st.markdown("<br>", unsafe_allow_html=True)
-    predict_btn = st.button("🔍 Analyze Lesion", type="primary", use_container_width=True)
+    with st.container(key="card_patient"):
+        st.markdown("""
+<div class="card-title">Patient details</div>
+<p class="card-caption">Accurate details improve the prediction.</p>
+""", unsafe_allow_html=True)
+        age          = st.number_input("Age", min_value=0, max_value=120, value=30)
+        sex          = st.selectbox("Sex", ["male", "female", "unknown"])
+        localization = st.selectbox(
+            "Lesion location",
+            ["back", "lower extremity", "trunk", "upper extremity", "abdomen",
+             "face", "chest", "foot", "neck", "scalp", "hand", "ear", "genital", "acral"]
+        )
+        predict_btn = st.button("Analyze lesion", type="primary", width="stretch",
+                                disabled=uploaded_file is None)
 
 # --------------------------------
 # 8. Prediction + Grad-CAM + PDF
 # --------------------------------
-if predict_btn and uploaded_file is None:
-    st.warning("⚠️ Please upload an image before clicking Analyze.")
-
 if predict_btn and uploaded_file is not None and model is not None:
-    with st.spinner("🔬 Analyzing lesion and generating heatmap... please wait"):
+    with st.spinner("Analyzing the lesion and building the heatmap..."):
 
         # --- Normal prediction ---
         img_tensor  = preprocess_image(image).to(device)
@@ -802,151 +641,68 @@ if predict_btn and uploaded_file is not None and model is not None:
             gradcam_error   = str(e)
             gradcam_overlay = image.resize((224, 224))  # fallback
 
-        # --- Save to Session History ---
-        # We build a small dictionary with all the info about this prediction
-        # and add it to the front of our history list.
-        # If the list already has 5 entries, we remove the oldest one.
-        new_entry = {
-            'time':        datetime.now().strftime("%H:%M:%S"),   # e.g. "14:32:01"
-            'condition':   CLASS_NAMES[top1_class],               # e.g. "Melanoma"
-            'code':        top1_class,                            # e.g. "mel"
-            'confidence':  top1_conf,                             # e.g. 87.3
-            'is_high_risk': is_high_risk,                         # True / False
+        # --- Save to Session History (last 5) ---
+        st.session_state['history'].append({
+            'time':        datetime.now().strftime("%H:%M:%S"),
+            'condition':   CLASS_NAMES[top1_class],
+            'code':        top1_class,
+            'confidence':  top1_conf,
+            'is_high_risk': is_high_risk,
             'age':         age,
             'sex':         sex,
             'localization': localization,
-        }
-        st.session_state['history'].append(new_entry)
-        # Keep only the last 5 entries
+        })
         if len(st.session_state['history']) > 5:
-            st.session_state['history'].pop(0)  # remove the oldest
+            st.session_state['history'].pop(0)
 
     # =====================
-    # RESULTS SECTION
+    # RESULT
     # =====================
-    st.markdown("---")
-    st.markdown('<div class="section-title">🧬 Analysis Results</div>', unsafe_allow_html=True)
-
-    res_col1, res_col2 = st.columns([1, 1], gap="large")
-
-    with res_col1:
-        if is_high_risk:
-            st.markdown('<span class="risk-high">⚠️ HIGH RISK — Malignant</span>', unsafe_allow_html=True)
-        else:
-            st.markdown('<span class="risk-low">✅ LOW RISK — Benign</span>', unsafe_allow_html=True)
-
+    with st.container(key="card_result"):
         st.markdown(f"""
-        <div class="prediction-box">
-            <div class="prediction-label">{CLASS_NAMES[top1_class]}</div>
-            <div class="prediction-code">Code: {top1_class.upper()}</div>
-            <div class="prediction-confidence">Confidence: {top1_conf:.1f}%</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown(f'<div class="info-card">📖 {CLASS_INFO[top1_class]}</div>', unsafe_allow_html=True)
+<div class="result-head">
+<div><div class="result-name">{CLASS_NAMES[top1_class]}</div>
+<div class="result-conf">{top1_conf:.1f}% confidence · {top1_class.upper()}</div></div>
+{risk_tag(is_high_risk)}
+</div>
+<p class="body-text">{CLASS_INFO[top1_class]}</p>
+""", unsafe_allow_html=True)
 
         if top1_conf < 60:
-            st.markdown("""
-            <div class="warning-box">
-                🤔 <strong>Low Confidence Warning:</strong> The model is not very certain about
-                this prediction. Please consult a dermatologist for a proper diagnosis.
-            </div>
-            """, unsafe_allow_html=True)
-
+            notice("Low confidence: the model is not certain about this result. A dermatologist should review it.")
         if is_high_risk:
-            st.markdown("""
-            <div class="doctor-box">
-                🏥 <strong>Please See a Doctor:</strong> This lesion has been flagged as potentially
-                malignant. Early detection is critical. Please visit a qualified dermatologist
-                as soon as possible.
-            </div>
-            """, unsafe_allow_html=True)
+            notice("This lesion was flagged as possibly malignant. Please see a dermatologist soon; early detection matters.", "danger")
 
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">🏆 Top 3 Predictions</div>', unsafe_allow_html=True)
-
-        medals = ["🥇", "🥈", "🥉"]
-        for rank, idx in enumerate(sorted_indices[:3]):
-            cls      = CLASSES[idx]
-            conf     = probabilities[idx] * 100
-            risk_dot = "🔴" if get_risk_level(cls) else "🟢"
-            st.markdown(f"""
-            <div class="top3-card">
-                <span class="top3-rank">{medals[rank]}</span>
-                <span class="top3-name">{risk_dot} {CLASS_NAMES[cls]}</span>
-                <span class="top3-pct">{conf:.1f}%</span>
-            </div>
-            """, unsafe_allow_html=True)
-
-    with res_col2:
-        st.markdown('<div class="section-title">📊 All Class Probabilities</div>', unsafe_allow_html=True)
-        fig = make_plotly_chart(probabilities)
-        st.plotly_chart(fig, use_container_width=True)
-
-        st.markdown("<br>", unsafe_allow_html=True)
-        m1, m2, m3 = st.columns(3)
-        runner_up_conf = probabilities[sorted_indices[1]] * 100
-        with m1:
-            st.metric("Top Confidence", f"{top1_conf:.1f}%")
-        with m2:
-            st.metric("2nd Best", f"{runner_up_conf:.1f}%")
-        with m3:
-            st.metric("Margin", f"{top1_conf - runner_up_conf:.1f}%")
+        bar_rows = "".join(
+            f'<div class="bar-row{" top" if i == top1_idx else ""}"><span>{CLASS_NAMES[CLASSES[i]]}</span>'
+            f'<div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:{probabilities[i] * 100:.1f}%"></div></div>'
+            f'<span class="bar-pct">{probabilities[i] * 100:.1f}%</span></div>'
+            for i in sorted_indices
+        )
+        st.markdown(f'<div class="card-title">All classes</div><div class="bars">{bar_rows}</div>', unsafe_allow_html=True)
 
     # =====================
-    # GRAD-CAM SECTION
+    # GRAD-CAM
     # =====================
-    st.markdown("---")
-    st.markdown('<div class="section-title">🔥 Grad-CAM — AI Attention Heatmap</div>', unsafe_allow_html=True)
-    st.markdown("""
-    <div class="info-card">
-        🧠 <strong>What is this?</strong> Grad-CAM shows <em>exactly where</em> the AI was
-        looking when it made its prediction. <strong>Red/yellow</strong> = heavily focused area.
-        <strong>Blue</strong> = ignored area. This proves the AI is looking at the actual
-        lesion and not random background noise.
-    </div>
-    """, unsafe_allow_html=True)
-
-    if gradcam_success:
-        gc1, gc2, gc3 = st.columns(3)
-        with gc1:
-            st.markdown('<div class="section-title" style="font-size:0.85rem; text-align:center;">📷 Original</div>', unsafe_allow_html=True)
-            st.image(image.resize((224, 224)), use_container_width=True)
-        with gc2:
-            st.markdown('<div class="section-title" style="font-size:0.85rem; text-align:center;">🌡️ Raw Heatmap</div>', unsafe_allow_html=True)
-            st.image(gradcam_heatmap, use_container_width=True)
-        with gc3:
-            st.markdown('<div class="section-title" style="font-size:0.85rem; text-align:center;">🔥 AI Focus Overlay</div>', unsafe_allow_html=True)
-            st.image(gradcam_overlay, use_container_width=True)
-
+    with st.container(key="card_gradcam"):
         st.markdown("""
-        <div class="gradcam-legend">
-            🎨 <strong>Colour Guide:</strong> &nbsp;
-            🔴 <strong>Red / Yellow</strong> = AI focused here the most &nbsp;|&nbsp;
-            🟡 <strong>Green</strong> = Moderate attention &nbsp;|&nbsp;
-            🔵 <strong>Blue</strong> = Low attention / ignored by AI
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.warning(f"⚠️ Grad-CAM could not be generated: {gradcam_error}")
+<div class="card-title">Attention heatmap</div>
+<p class="card-caption">Grad-CAM shows where the model looked. Red and yellow mark the strongest focus, blue the weakest.</p>
+""", unsafe_allow_html=True)
+        if gradcam_success:
+            gc1, gc2, gc3 = st.columns(3)
+            for col, label, img in ((gc1, "Original", image.resize((224, 224))),
+                                    (gc2, "Heatmap", gradcam_heatmap),
+                                    (gc3, "Overlay", gradcam_overlay)):
+                col.markdown(f'<div class="img-label">{label}</div>', unsafe_allow_html=True)
+                col.image(img, width="stretch")
+        else:
+            notice(f"The heatmap could not be generated: {gradcam_error}")
 
     # =====================
-    # PDF REPORT SECTION
+    # PDF REPORT
     # =====================
-    st.markdown("---")
-    st.markdown('<div class="section-title">📄 Download Report</div>', unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="info-card">
-        📋 <strong>What's in the report?</strong> A complete professional PDF containing:
-        patient information, diagnosis result, risk level, top 3 predictions,
-        all class probabilities, the original lesion image, the Grad-CAM heatmap,
-        and a medical disclaimer.
-    </div>
-    """, unsafe_allow_html=True)
-
-    # Generate the PDF bytes
-    with st.spinner("📄 Generating PDF report..."):
+    with st.spinner("Building the PDF report..."):
         pdf_bytes = generate_pdf_report(
             patient_age          = age,
             patient_sex          = sex,
@@ -960,22 +716,21 @@ if predict_btn and uploaded_file is not None and model is not None:
             gradcam_overlay      = gradcam_overlay
         )
 
-    # File name includes date and predicted condition
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename  = f"skin_analysis_{top1_class}_{timestamp}.pdf"
 
-    st.markdown('<div class="pdf-box">', unsafe_allow_html=True)
-    st.download_button(
-        label     = "⬇️ Download Full PDF Report",
-        data      = pdf_bytes,
-        file_name = filename,
-        mime      = "application/pdf",
-        use_container_width=True
-    )
-    st.markdown('</div>', unsafe_allow_html=True)
+    with st.container(key="card_report"):
+        st.markdown("""
+<div class="card-title">Report</div>
+<p class="card-caption">PDF with the patient details, result, all class probabilities, the image and its heatmap.</p>
+""", unsafe_allow_html=True)
+        st.download_button(
+            label     = "Download PDF report",
+            data      = pdf_bytes,
+            file_name = filename,
+            mime      = "application/pdf",
+            type      = "primary",
+        )
+        st.markdown(f'<div class="muted">Saved as {filename}</div>', unsafe_allow_html=True)
 
-    st.markdown(f"""
-    <div style="font-size:0.82rem; color:#546e7a; margin-top:8px; text-align:center;">
-        📁 File will be saved as: <code>{filename}</code>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown('<p class="muted" style="margin:0">For education and research only. Not a medical diagnosis.</p>', unsafe_allow_html=True)
