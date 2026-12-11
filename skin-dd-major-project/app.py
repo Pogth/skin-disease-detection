@@ -8,6 +8,7 @@ import torch.nn.functional as F
 import plotly.graph_objects as go
 import cv2
 import io
+import os
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -198,7 +199,9 @@ def load_model():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = FusionModel(num_meta_features=19, num_classes=7)
     try:
-        state_dict = torch.load("best_fusion_model_finetuned.pth", map_location=device)
+        # Resolve next to this file so the app works from any working directory
+        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "best_fusion_model_finetuned.pth")
+        state_dict = torch.load(model_path, map_location=device, weights_only=True)
         model.load_state_dict(state_dict)
     except FileNotFoundError:
         st.error("❌ Model file 'best_fusion_model_finetuned.pth' not found.")
